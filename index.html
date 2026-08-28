@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>FIR Intel - Investigative Graph</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131a2e;
+    --panel-2: #1a2240;
+    --accent: #5eead4;
+    --accent-2: #a78bfa;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --ok: #34d399;
+    --text: #e6e9f5;
+    --muted: #8b93b0;
+    --border: #232b4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  header {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, #131a2e, #0b1020);
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; }
+  header .tag {
+    color: var(--accent); font-weight: 600; font-size: 12px;
+    padding: 2px 8px; border: 1px solid var(--accent); border-radius: 4px;
+    margin-left: 8px;
+  }
+  .toolbar {
+    display: flex; gap: 8px;
+  }
+  button, .btn {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 13px;
+    transition: 0.15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent); color: #0b1020; border-color: var(--accent);
+    font-weight: 600;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  main {
+    display: grid; grid-template-columns: 320px 1fr 360px;
+    gap: 12px; padding: 12px; height: calc(100vh - 65px);
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .panel h2 {
+    margin: 0; padding: 12px 14px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .panel .body { flex: 1; overflow-y: auto; padding: 10px 14px; }
+  .stat-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat {
+    background: var(--panel-2); border-radius: 6px; padding: 10px;
+    text-align: center;
+  }
+  .stat .n { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .fir-list .fir {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; margin-bottom: 6px;
+    cursor: pointer; font-size: 12px;
+  }
+  .fir-list .fir:hover { border-color: var(--accent); }
+  .fir-list .fir .id { color: var(--accent-2); font-weight: 600; }
+  .fir-list .fir .station { color: var(--muted); font-size: 11px; }
+  .graph-wrap { position: relative; flex: 1; }
+  svg.graph { width: 100%; height: 100%; display: block; }
+  .legend {
+    position: absolute; bottom: 10px; left: 10px;
+    background: rgba(11,16,32,0.85); padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: 11px; color: var(--muted);
+  }
+  .legend .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .node-person { fill: #5eead4; }
+  .node-phone { fill: #f87171; }
+  .node-vehicle { fill: #fbbf24; }
+  .node-location { fill: #a78bfa; }
+  .node-case { fill: #60a5fa; }
+  .node-ipc { fill: #94a3b8; }
+  .node-fir { fill: #34d399; }
+  .edge { stroke: #2a3357; stroke-width: 1; }
+  .edge-strong { stroke: #5eead4; stroke-width: 2; }
+  .node-label { fill: var(--text); font-size: 10px; pointer-events: none; }
+  .finding {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-left-width: 3px; border-radius: 6px; padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .finding.high { border-left-color: var(--danger); }
+  .finding.medium { border-left-color: var(--warn); }
+  .finding.low { border-left-color: var(--ok); }
+  .finding .title { font-weight: 600; margin-bottom: 4px; }
+  .finding .sev {
+    display: inline-block; font-size: 10px; padding: 1px 6px;
+    border-radius: 3px; margin-right: 6px;
+  }
+  .finding .sev.high { background: var(--danger); color: #0b1020; }
+  .finding .sev.medium { background: var(--warn); color: #0b1020; }
+  .finding .sev.low { background: var(--ok); color: #0b1020; }
+  .finding .expl { font-size: 12px; color: var(--muted); margin: 6px 0; }
+  .finding .meta { font-size: 11px; color: var(--muted); }
+  .finding .actions { margin-top: 6px; }
+  .finding .actions button { font-size: 11px; padding: 4px 8px; margin-right: 4px; }
+  details { margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 6px; padding: 16px;
+    text-align: center; margin-bottom: 12px; cursor: pointer;
+  }
+  .upload-zone.drag { border-color: var(--accent); background: var(--panel-2); }
+  .audit {
+    margin-top: 12px; padding: 10px; background: var(--panel-2);
+    border-radius: 6px; font-size: 11px;
+  }
+  .audit .entry { padding: 4px 0; border-bottom: 1px dotted var(--border); }
+  .audit .entry:last-child { border-bottom: none; }
+  .audit .hash { color: var(--muted); font-family: monospace; font-size: 10px; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--danger); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 13px; }
+  input[type=text] {
+    width: 100%; padding: 6px 8px; background: var(--bg);
+    color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+  }
+  select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 6px 8px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FIR Intel <span class="tag">Investigative Graph</span></h1>
+  </div>
+  <div class="toolbar">
+    <button id="btnDemo" class="primary">Run Demo</button>
+    <label class="btn" for="fileInput">Upload FIR</label>
+    <input id="fileInput" type="file" accept=".json" hidden />
+  </div>
+</header>
+
+<main>
+  <!-- Left panel: FIRs + stats -->
+  <section class="panel">
+    <h2>Case Files</h2>
+    <div class="body">
+      <div class="upload-zone" id="dropZone">
+        Drag &amp; drop a FIR JSON file<br/>
+        <small style="color:var(--muted)">or click "Upload FIR" above</small>
+      </div>
+      <div class="stat-grid" id="stats">
+        <div class="stat"><div class="n" id="statFirs">0</div><div class="l">FIRs</div></div>
+        <div class="stat"><div class="n" id="statEntities">0</div><div class="l">Entities</div></div>
+        <div class="stat"><div class="n" id="statFindings">0</div><div class="l">Findings</div></div>
+      </div>
+      <div class="fir-list" id="firList"></div>
+    </div>
+  </section>
+
+  <!-- Centre panel: graph -->
+  <section class="panel">
+    <h2>Connection Graph</h2>
+    <div class="graph-wrap">
+      <svg class="graph" id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="legend">
+        <div class="row"><div class="dot node-person"></div>Person</div>
+        <div class="row"><div class="dot node-phone"></div>Phone</div>
+        <div class="row"><div class="dot node-vehicle"></div>Vehicle</div>
+        <div class="row"><div class="dot node-location"></div>Location</div>
+        <div class="row"><div class="dot node-case"></div>FIR</div>
+        <div class="row"><div class="dot node-ipc"></div>IPC</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right panel: findings + audit -->
+  <section class="panel">
+    <h2>Findings &amp; Audit</h2>
+    <div class="body">
+      <div id="findings"></div>
+      <details>
+        <summary>Investigator Audit Log</summary>
+        <div class="audit" id="audit"></div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============== state ==================
+let analysis = null;
+
+// ============== utility ================
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+// Escape any text pulled from FIR content before it goes into innerHTML —
+// uploaded FIRs are untrusted input, and this is a security-focused tool.
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
+// ============== API ====================
+async function runDemo() {
+  const res = await fetch("/api/demo");
+  analysis = await res.json();
+  render();
+}
+
+async function uploadFile(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) { alert("Upload failed"); return; }
+  analysis = await res.json();
+  render();
+}
+
+async function refreshAudit() {
+  const res = await fetch("/api/audit");
+  const data = await res.json();
+  const wrap = $("audit");
+  wrap.innerHTML = "";
+  const status = el("div", data.chain_status.valid ? "ok" : "bad",
+    `Chain: ${data.chain_status.valid ? "VALID" : "BROKEN"} (${data.chain_status.entries || 0} entries)`);
+  wrap.appendChild(status);
+  for (const e of (data.entries || []).slice(-5).reverse()) {
+    const row = el("div", "entry");
+    row.innerHTML = `<b>${esc(e.action)}</b> ${esc(e.target)}<br/>`
+      + `<span style="color:var(--muted)">${esc(e.timestamp)} • ${esc(e.actor)}</span><br/>`
+      + `<span class="hash">${esc(e.entry_hash.substring(0,16))}...</span>`;
+    wrap.appendChild(row);
+  }
+}
+
+async function postAudit(action, target, notes) {
+  await fetch("/api/audit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor: "demo-investigator", action, target, notes })
+  });
+  refreshAudit();
+}
+
+// ============== rendering ==============
+function render() {
+  if (!analysis) return;
+  // stats
+  $("statFirs").textContent = analysis.firs.length;
+  $("statEntities").textContent = analysis.entities.length;
+  $("statFindings").textContent = analysis.findings.length;
+
+  // FIR list
+  const list = $("firList");
+  list.innerHTML = "";
+  for (const f of analysis.firs) {
+    const div = el("div", "fir");
+    div.innerHTML = `<div class="id">${esc(f.fir_id)}</div>`
+      + `<div class="station">${esc(f.station)} • ${esc(f.date)}</div>`
+      + `<div style="font-size:11px;color:var(--muted);margin-top:4px">`
+      + `IPC: ${esc((f.ipc_sections || []).join(", "))}</div>`;
+    list.appendChild(div);
+  }
+
+  // graph
+  renderGraph();
+
+  // findings
+  const fr = $("findings");
+  fr.innerHTML = "";
+  if (!analysis.findings.length) {
+    fr.appendChild(el("div", "empty", "No findings yet. Run the demo."));
+  }
+  const sevOrder = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+  analysis.findings.sort((a,b) => sevOrder[a.severity]-sevOrder[b.severity]);
+  for (const f of analysis.findings) {
+    const card = el("div", `finding ${f.severity.toLowerCase()}`);
+    card.innerHTML =
+      `<span class="sev ${f.severity.toLowerCase()}">${esc(f.severity)}</span>`
+      + `<span class="title">${esc(f.title)}</span>`
+      + `<div class="expl">${esc(f.explanation)}</div>`
+      + `<div class="meta">FIRs: ${esc(f.fir_ids.join(", "))} • `
+      + `Confidence: ${(f.confidence*100).toFixed(0)}%</div>`
+      + `<div class="actions">`
+      + `<button onclick="postAudit('ESCALATE','${esc(f.finding_id)}','${esc(f.severity)}')">Escalate</button>`
+      + `<button onclick="postAudit('DISMISS','${esc(f.finding_id)}','')">Dismiss</button>`
+      + `<button onclick="postAudit('NOTE','${esc(f.finding_id)}','${esc(f.fir_ids.join(","))}')">Add Note</button>`
+      + `</div>`;
+    fr.appendChild(card);
+  }
+  refreshAudit();
+}
+
+// ============== graph layout ===========
+// Simple deterministic radial layout: FIRs on inner ring, related entities outward.
+function renderGraph() {
+  const svg = $("graph");
+  svg.innerHTML = "";
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 600;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const cx = W/2, cy = H/2;
+
+  const g = analysis.graph;
+  if (!g || !g.nodes.length) return;
+  const typeColor = {
+    PERSON: "node-person", PHONE: "node-phone", VEHICLE: "node-vehicle",
+    LOCATION: "node-location", FIR: "node-fir", CASE_REF: "node-case",
+    IPC_SECTION: "node-ipc",
+  };
+  const byId = {};
+  g.nodes.forEach(n => byId[n.id] = n);
+
+  // Layout: FIRs in inner ring, other nodes positioned by angle around related FIRs
+  const positions = {};
+  const firs = g.nodes.filter(n => n.type === "FIR");
+  const others = g.nodes.filter(n => n.type !== "FIR");
+  const firRadius = Math.min(W, H) * 0.18;
+  firs.forEach((f, i) => {
+    const angle = (i / firs.length) * Math.PI * 2;
+    positions[f.id] = { x: cx + Math.cos(angle)*firRadius, y: cy + Math.sin(angle)*firRadius };
+  });
+  // Place other nodes at radius based on degree
+  others.forEach((n, i) => {
+    const degree = g.edges.filter(e => e.source === n.id || e.target === n.id).length;
+    const r = firRadius + 80 + Math.min(degree, 5) * 25;
+    const angle = (i / others.length) * Math.PI * 2;
+    positions[n.id] = { x: cx + Math.cos(angle)*r, y: cy + Math.sin(angle)*r };
+  });
+
+  // Draw edges
+  const ns = "http://www.w3.org/2000/svg";
+  for (const e of g.edges) {
+    const a = positions[e.source], b = positions[e.target];
+    if (!a || !b) continue;
+    const isStrong = (e.fir_ids || []).length >= 2;
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", a.x);
+    line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x);
+    line.setAttribute("y2", b.y);
+    line.setAttribute("class", isStrong ? "edge-strong" : "edge");
+    svg.appendChild(line);
+  }
+  // Draw nodes
+  for (const n of g.nodes) {
+    const p = positions[n.id];
+    if (!p) continue;
+    const cls = typeColor[n.type] || "node-ipc";
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", p.x);
+    circle.setAttribute("cy", p.y);
+    circle.setAttribute("r", n.type === "PERSON" ? 8 : 6);
+    circle.setAttribute("class", cls);
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${n.type}: ${n.name}`;
+    circle.appendChild(title);
+    svg.appendChild(circle);
+
+    // Label
+    const text = document.createElementNS(ns, "text");
+    text.setAttribute("x", p.x);
+    text.setAttribute("y", p.y - 10);
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("class", "node-label");
+    const lbl = n.name.length > 18 ? n.name.substring(0, 16) + "…" : n.name;
+    text.textContent = lbl;
+    svg.appendChild(text);
+  }
+}
+
+// ============== events ================
+$("btnDemo").addEventListener("click", runDemo);
+$("fileInput").addEventListener("change", (e) => {
+  if (e.target.files[0]) uploadFile(e.target.files[0]);
+});
+const dz = $("dropZone");
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dz.classList.remove("drag");
+  if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+});
+
+// initial load
+runDemo();
+</script>
+</body>
+</html>
