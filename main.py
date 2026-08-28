@@ -23,8 +23,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .integrity import AuditLog
-from .pipeline import analyze, run_demo
+from app.integrity import AuditLog
+from app.pipeline import analyze, run_demo
 
 # ---- paths -------------------------------------------------------------
 
